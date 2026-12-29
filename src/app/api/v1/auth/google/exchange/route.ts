@@ -10,7 +10,18 @@ const exchangeSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const body: unknown = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: "Invalid JSON body",
+        },
+        { status: 400 }
+      );
+    }
 
     const validation = exchangeSchema.safeParse(body);
 
@@ -57,7 +68,15 @@ export async function POST(request: NextRequest) {
         },
       }
     );
-  } catch {
+  } catch (error) {
+    console.error("[oauth:exchange] Unable to complete authentication", {
+      name: error instanceof Error ? error.name : "UnknownError",
+      message:
+        error instanceof Error
+          ? error.message.replace(/[\r\n]+/g, " ").slice(0, 160)
+          : "Unknown error",
+    });
+
     return NextResponse.json(
       {
         ok: false,

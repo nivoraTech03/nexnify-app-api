@@ -108,10 +108,20 @@ export const API_ENDPOINTS: EndpointSpec[] = [
     path: "/api/v1/auth/google",
     summary: "Start Google OAuth authorization",
     description:
-      "Generates a CSRF OAuth state, stores it in an `HttpOnly` cookie (`nexnify_google_oauth_state`, maxAge 600s, path `/api/v1/auth/google/callback`), and redirects to Google consent screen with `openid`, `email`, `profile`, and `webmasters.readonly` scopes.",
+      "Generates a CSRF OAuth state, stores it in an `HttpOnly` cookie (`nexnify_google_oauth_state`, maxAge 600s, path `/api/v1/auth/google/callback`), and redirects to Google consent screen with `openid`, `email`, `profile`, and `webmasters.readonly` scopes. In development, passing `?mode=dev` opens a local dev callback page so you can exchange the handoff code without Expo installed.",
     auth: "none",
     isRedirect: true,
     openInBrowser: true,
+    queryParams: [
+      {
+        name: "mode",
+        type: "string",
+        required: false,
+        description:
+          "Development only: set to `dev` to inspect/exchange the handoff code in the browser instead of redirecting to `nexnifyanyalytics://`",
+        example: "dev",
+      },
+    ],
     responses: [
       {
         status: 307,
