@@ -80,6 +80,7 @@ export async function GET(request: NextRequest) {
       maxAge: 600,
     });
 
+
     const enableDevMode =
       process.env.NODE_ENV === "development" &&
       request.nextUrl.searchParams.get("mode") === "dev";
