@@ -37,6 +37,12 @@ const METHOD_STYLES: Record<
     header: "hover:bg-emerald-50",
     button: "bg-emerald-600 hover:bg-emerald-700 text-white",
   },
+  DELETE: {
+    badge: "bg-rose-600 text-white",
+    card: "border-rose-200 bg-rose-50/35",
+    header: "hover:bg-rose-50",
+    button: "bg-rose-600 hover:bg-rose-700 text-white",
+  },
 };
 
 function subscribeNoop() {

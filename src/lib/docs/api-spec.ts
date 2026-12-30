@@ -1,4 +1,4 @@
-export type HttpMethod = "GET" | "POST";
+export type HttpMethod = "GET" | "POST" | "DELETE";
 
 export type AuthType = "none" | "bearer" | "cookie";
 
@@ -704,6 +704,273 @@ export const API_ENDPOINTS: EndpointSpec[] = [
       },
     ],
   },
+  {
+    id: "auth-sessions",
+    tag: "Auth",
+    method: "GET",
+    path: "/api/v1/auth/sessions",
+    summary: "List active sessions",
+    description:
+      "Lists all non-revoked, non-expired sessions for the authenticated user without exposing token hashes.",
+    auth: "bearer",
+    responses: [
+      {
+        status: 200,
+        description: "Active sessions returned",
+        example: {
+          ok: true,
+          data: {
+            total: 1,
+            sessions: [
+              {
+                id: "uuid",
+                createdAt: "2026-12-30T05:00:00.000Z",
+                lastUsedAt: "2026-12-30T05:10:00.000Z",
+                expiresAt: "2027-01-29T05:00:00.000Z",
+                isCurrent: true,
+              },
+            ],
+          },
+        },
+      },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to fetch active sessions" } },
+    ],
+  },
+  {
+    id: "auth-logout-all",
+    tag: "Auth",
+    method: "POST",
+    path: "/api/v1/auth/logout-all",
+    summary: "Logout from all devices",
+    description: "Revokes all active Bearer sessions linked to the authenticated Google account.",
+    auth: "bearer",
+    responses: [
+      {
+        status: 200,
+        description: "All sessions revoked",
+        example: {
+          ok: true,
+          message: "Logged out from all devices",
+          data: { revokedCount: 2 },
+        },
+      },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to logout from all devices" } },
+    ],
+  },
+  {
+    id: "auth-disconnect",
+    tag: "Auth",
+    method: "DELETE",
+    path: "/api/v1/auth/disconnect",
+    summary: "Disconnect Google & delete account data",
+    description:
+      "Revokes the stored Google token (best effort) and deletes the Google account, synced sites, sessions, handoffs, and orphan user record.",
+    auth: "bearer",
+    responses: [
+      {
+        status: 200,
+        description: "Account disconnected and deleted",
+        example: {
+          ok: true,
+          message: "Google account disconnected and stored data deleted",
+          data: { googleTokenRevoked: true },
+        },
+      },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to disconnect account" } },
+    ],
+  },
+  {
+    id: "sc-summary",
+    tag: "Search Console",
+    method: "POST",
+    path: "/api/v1/search-console/summary",
+    summary: "Dashboard KPIs, comparison & daily trend",
+    description:
+      "Returns current period totals, equal-length previous period totals, percentage changes, and daily trend rows in a single call.",
+    auth: "bearer",
+    bodyFields: [
+      { name: "siteUrl", type: "string", required: true, description: "Authorized Search Console property URL" },
+      { name: "startDate", type: "string", required: true, description: "Inclusive start date", constraints: "YYYY-MM-DD" },
+      { name: "endDate", type: "string", required: true, description: "Inclusive end date", constraints: "YYYY-MM-DD" },
+      {
+        name: "searchType",
+        type: "string",
+        required: false,
+        description: "Search vertical",
+        defaultValue: '"web"',
+        enumValues: ["web", "image", "video", "news", "discover", "googleNews"],
+      },
+    ],
+    exampleBody: {
+      siteUrl: "sc-domain:example.com",
+      startDate: "2026-12-01",
+      endDate: "2026-12-28",
+      searchType: "web",
+    },
+    responses: [
+      {
+        status: 200,
+        description: "Summary returned",
+        example: {
+          ok: true,
+          data: {
+            current: { clicks: 120, impressions: 3200, ctr: 0.0375, position: 8.4 },
+            previous: { clicks: 95, impressions: 2800, ctr: 0.0339, position: 9.2 },
+            change: { clicksDelta: 25, clicksPct: 26.32, impressionsDelta: 400, impressionsPct: 14.29, ctrDelta: 0.0036, ctrPct: 10.62, positionDelta: -0.8 },
+            daily: [{ date: "2026-12-01", clicks: 4, impressions: 110, ctr: 0.0364, position: 8.9 }],
+          },
+        },
+      },
+      { status: 400, description: "Invalid request", example: { ok: false, message: "Invalid summary request" } },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 403, description: "Site access denied", example: { ok: false, message: "Site not found or access denied" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to fetch Search Console summary" } },
+    ],
+  },
+  {
+    id: "sc-movers",
+    tag: "Search Console",
+    method: "POST",
+    path: "/api/v1/search-console/movers",
+    summary: "Top gaining and dropping queries/pages",
+    description:
+      "Compares the selected period against the equal-length previous period and returns top winners and losers.",
+    auth: "bearer",
+    bodyFields: [
+      { name: "siteUrl", type: "string", required: true, description: "Authorized Search Console property URL" },
+      { name: "startDate", type: "string", required: true, description: "Inclusive start date", constraints: "YYYY-MM-DD" },
+      { name: "endDate", type: "string", required: true, description: "Inclusive end date", constraints: "YYYY-MM-DD" },
+      { name: "dimension", type: "string", required: false, description: "Dimension to compare", defaultValue: '"query"', enumValues: ["query", "page"] },
+      { name: "searchType", type: "string", required: false, description: "Search vertical", defaultValue: '"web"', enumValues: ["web", "image", "video", "news", "discover", "googleNews"] },
+      { name: "limit", type: "integer", required: false, description: "Max items per winners/losers list", defaultValue: "10", constraints: "1 to 50" },
+    ],
+    exampleBody: {
+      siteUrl: "sc-domain:example.com",
+      startDate: "2026-12-01",
+      endDate: "2026-12-28",
+      dimension: "query",
+      searchType: "web",
+      limit: 10,
+    },
+    responses: [
+      {
+        status: 200,
+        description: "Winners and losers returned",
+        example: {
+          ok: true,
+          data: { dimension: "query", winners: [], losers: [] },
+        },
+      },
+      { status: 400, description: "Invalid request", example: { ok: false, message: "Invalid movers request" } },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 403, description: "Site access denied", example: { ok: false, message: "Site not found or access denied" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to fetch Search Console movers" } },
+    ],
+  },
+  {
+    id: "sc-opportunities",
+    tag: "Search Console",
+    method: "POST",
+    path: "/api/v1/search-console/opportunities",
+    summary: "Quick-win SEO opportunities (low CTR)",
+    description:
+      "Finds high-impression, low-CTR queries ranking near the top (default position 4–20) with estimated extra clicks.",
+    auth: "bearer",
+    bodyFields: [
+      { name: "siteUrl", type: "string", required: true, description: "Authorized Search Console property URL" },
+      { name: "startDate", type: "string", required: true, description: "Inclusive start date", constraints: "YYYY-MM-DD" },
+      { name: "endDate", type: "string", required: true, description: "Inclusive end date", constraints: "YYYY-MM-DD" },
+      { name: "searchType", type: "string", required: false, description: "Search vertical", defaultValue: '"web"', enumValues: ["web", "image", "video", "news", "discover", "googleNews"] },
+      { name: "minImpressions", type: "integer", required: false, description: "Minimum impressions filter", defaultValue: "20" },
+      { name: "maxCtr", type: "number", required: false, description: "Maximum CTR (0 to 1)", defaultValue: "0.05" },
+      { name: "minPosition", type: "number", required: false, description: "Minimum average position", defaultValue: "4" },
+      { name: "maxPosition", type: "number", required: false, description: "Maximum average position", defaultValue: "20" },
+      { name: "limit", type: "integer", required: false, description: "Maximum results", defaultValue: "25", constraints: "1 to 100" },
+    ],
+    exampleBody: {
+      siteUrl: "sc-domain:example.com",
+      startDate: "2026-12-01",
+      endDate: "2026-12-28",
+      searchType: "web",
+      minImpressions: 20,
+      maxCtr: 0.05,
+      minPosition: 4,
+      maxPosition: 20,
+      limit: 25,
+    },
+    responses: [
+      {
+        status: 200,
+        description: "SEO opportunities returned",
+        example: { ok: true, data: { totalFound: 0, opportunities: [] } },
+      },
+      { status: 400, description: "Invalid request", example: { ok: false, message: "Invalid opportunities request" } },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 403, description: "Site access denied", example: { ok: false, message: "Site not found or access denied" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to fetch SEO opportunities" } },
+    ],
+  },
+  {
+    id: "sc-insights",
+    tag: "Search Console",
+    method: "POST",
+    path: "/api/v1/search-console/insights",
+    summary: "Free rule-based SEO insight cards",
+    description:
+      "Generates actionable SEO insights (traffic trend, top keyword, CTR quick win, zero-click queries, mobile vs desktop split) using zero paid AI APIs.",
+    auth: "bearer",
+    bodyFields: [
+      { name: "siteUrl", type: "string", required: true, description: "Authorized Search Console property URL" },
+      { name: "startDate", type: "string", required: true, description: "Inclusive start date", constraints: "YYYY-MM-DD" },
+      { name: "endDate", type: "string", required: true, description: "Inclusive end date", constraints: "YYYY-MM-DD" },
+      { name: "searchType", type: "string", required: false, description: "Search vertical", defaultValue: '"web"', enumValues: ["web", "image", "video", "news", "discover", "googleNews"] },
+    ],
+    exampleBody: {
+      siteUrl: "sc-domain:example.com",
+      startDate: "2026-12-01",
+      endDate: "2026-12-28",
+      searchType: "web",
+    },
+    responses: [
+      {
+        status: 200,
+        description: "Insight cards returned",
+        example: { ok: true, data: { engine: "rule-based-free", totalInsights: 0, insights: [] } },
+      },
+      { status: 400, description: "Invalid request", example: { ok: false, message: "Invalid insights request" } },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 403, description: "Site access denied", example: { ok: false, message: "Site not found or access denied" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to generate Search Console insights" } },
+    ],
+  },
+  {
+    id: "sc-sitemaps-detail",
+    tag: "Search Console",
+    method: "GET",
+    path: "/api/v1/search-console/sitemaps/detail",
+    summary: "Get sitemap errors and warnings detail",
+    description:
+      "Calls Google Search Console `sitemaps.get` for a specific sitemap URL inside an authorized property.",
+    auth: "bearer",
+    queryParams: [
+      { name: "siteUrl", type: "string", required: true, description: "Authorized Search Console property URL", example: "sc-domain:example.com" },
+      { name: "feedpath", type: "string", required: true, description: "Full HTTP(S) URL of the sitemap", example: "https://example.com/sitemap.xml" },
+    ],
+    responses: [
+      {
+        status: 200,
+        description: "Sitemap details returned",
+        example: { ok: true, data: { siteUrl: "sc-domain:example.com", feedpath: "https://example.com/sitemap.xml", sitemap: {} } },
+      },
+      { status: 400, description: "Invalid siteUrl or feedpath", example: { ok: false, message: "Valid sitemap feedpath URL is required" } },
+      { status: 401, description: "Unauthorized", example: { ok: false, message: "Authentication required" } },
+      { status: 403, description: "Site access denied", example: { ok: false, message: "Site not found or access denied" } },
+      { status: 500, description: "Server error", example: { ok: false, message: "Unable to fetch sitemap details" } },
+    ],
+  },
 ];
 
 export function buildOpenApiDocument(baseUrl: string) {
@@ -770,7 +1037,12 @@ export function buildOpenApiDocument(baseUrl: string) {
           };
         } else {
           properties[field.name] = {
-            type: field.type === "integer" ? "integer" : "string",
+            type:
+              field.type === "integer"
+                ? "integer"
+                : field.type === "number"
+                  ? "number"
+                  : "string",
             description: field.description,
             ...(field.enumValues ? { enum: field.enumValues } : {}),
           };

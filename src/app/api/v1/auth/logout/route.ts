@@ -1,19 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { revokeAuthSession } from "@/src/lib/security/auth-session";
+import {
+  extractBearerToken,
+  logRouteError,
+} from "@/src/lib/search-console/auth-and-site";
 
 export async function POST(request: NextRequest) {
   try {
-    const authorization = request.headers.get("authorization");
+    const token = extractBearerToken(request);
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!token) {
       return NextResponse.json(
         { ok: false, message: "Authentication required" },
         { status: 401 }
       );
     }
-
-    const token = authorization.slice(7).trim();
 
     const revoked = await revokeAuthSession(token);
 
@@ -36,7 +38,8 @@ export async function POST(request: NextRequest) {
         },
       }
     );
-  } catch {
+  } catch (error) {
+    logRouteError("auth:logout", error);
     return NextResponse.json(
       { ok: false, message: "Unable to logout" },
       { status: 500 }

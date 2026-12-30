@@ -9,19 +9,21 @@ import { searchConsoleSites } from "@/src/db/schema/search-console-sites";
 
 import { verifyAuthSession } from "@/src/lib/security/auth-session";
 import { getGoogleAccessToken } from "@/src/lib/google/google-access-token";
+import {
+  extractBearerToken,
+  logRouteError,
+} from "@/src/lib/search-console/auth-and-site";
 
 export async function GET(request: NextRequest) {
   try {
-    const authorization = request.headers.get("authorization");
+    const sessionToken = extractBearerToken(request);
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!sessionToken) {
       return NextResponse.json(
         { ok: false, message: "Authentication required" },
         { status: 401 }
       );
     }
-
-    const sessionToken = authorization.slice(7).trim();
     const googleAccountId = await verifyAuthSession(sessionToken);
 
     if (!googleAccountId) {
@@ -103,7 +105,8 @@ export async function GET(request: NextRequest) {
         },
       }
     );
-  } catch {
+  } catch (error) {
+    logRouteError("search-console:sites", error);
     return NextResponse.json(
       {
         ok: false,

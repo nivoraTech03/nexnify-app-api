@@ -10,6 +10,12 @@ import { searchConsoleSites } from "@/src/db/schema/search-console-sites";
 
 import { verifyAuthSession } from "@/src/lib/security/auth-session";
 import { getGoogleAccessToken } from "@/src/lib/google/google-access-token";
+import {
+  extractBearerToken,
+  isValidSiteUrl,
+  logRouteError,
+  readJsonBody,
+} from "@/src/lib/search-console/auth-and-site";
 
 const analyticsSchema = z.object({
   siteUrl: z.string().min(1).max(2048),
@@ -39,16 +45,15 @@ function isValidDate(value: string): boolean {
 
 export async function POST(request: NextRequest) {
   try {
-    const authorization = request.headers.get("authorization");
+    const sessionToken = extractBearerToken(request);
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!sessionToken) {
       return NextResponse.json(
         { ok: false, message: "Authentication required" },
         { status: 401 }
       );
     }
 
-    const sessionToken = authorization.slice(7).trim();
     const googleAccountId = await verifyAuthSession(sessionToken);
 
     if (!googleAccountId) {
@@ -58,8 +63,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body: unknown = await request.json();
-    const validation = analyticsSchema.safeParse(body);
+    const parsedBody = await readJsonBody(request);
+    if (!parsedBody.ok) return parsedBody.response;
+
+    const validation = analyticsSchema.safeParse(parsedBody.data);
 
     if (!validation.success) {
       return NextResponse.json(
@@ -77,6 +84,13 @@ export async function POST(request: NextRequest) {
       rowLimit,
       startRow,
     } = validation.data;
+
+    if (!isValidSiteUrl(siteUrl)) {
+      return NextResponse.json(
+        { ok: false, message: "Valid siteUrl is required" },
+        { status: 400 }
+      );
+    }
 
     if (
       !isValidDate(startDate) ||
@@ -168,7 +182,8 @@ export async function POST(request: NextRequest) {
         },
       }
     );
-  } catch {
+  } catch (error) {
+    logRouteError("search-console:analytics", error);
     return NextResponse.json(
       {
         ok: false,

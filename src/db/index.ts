@@ -21,9 +21,24 @@ export const schema = {
 
 const databaseUrl = process.env.DATABASE_URL;
 
-export const db = databaseUrl
-  ? drizzle(postgres(databaseUrl, { prepare: false }), { schema })
+const globalForDb = globalThis as typeof globalThis & {
+  __nexnifyPgClient?: ReturnType<typeof postgres>;
+};
+
+const client = databaseUrl
+  ? (globalForDb.__nexnifyPgClient ??
+    postgres(databaseUrl, {
+      prepare: false,
+      max: 5,
+      idle_timeout: 20,
+    }))
   : null;
+
+if (client && process.env.NODE_ENV !== "production") {
+  globalForDb.__nexnifyPgClient = client;
+}
+
+export const db = client ? drizzle(client, { schema }) : null;
 
 export function requireDb() {
   if (!db) {
